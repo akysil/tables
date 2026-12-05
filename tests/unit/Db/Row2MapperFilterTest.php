@@ -527,18 +527,23 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 	}
 
 	public static function usergroupMeFilterDataProvider(): array {
+		$meAsDefault = json_encode([['id' => 'test_user', 'type' => UsergroupType::USER]]);
+		$groupNamedLikeMeAsDefault = json_encode([['id' => 'test_user', 'type' => UsergroupType::GROUP]]);
 		return [
-			'is-equal' => ['is-equal', ['only_me']],
-			'is-not-equal' => ['is-not-equal', ['me_and_other', 'other', 'similar_name', 'group_named_like_me', 'me_and_group_named_like_me', 'empty']],
+			'is-equal' => ['is-equal', '', ['only_me']],
+			'is-not-equal' => ['is-not-equal', '', ['me_and_other', 'other', 'similar_name', 'group_named_like_me', 'me_and_group_named_like_me', 'empty']],
+			'is-equal, me as default' => ['is-equal', $meAsDefault, ['only_me', 'empty']],
+			'is-not-equal, me as default' => ['is-not-equal', $meAsDefault, ['me_and_other', 'other', 'similar_name', 'group_named_like_me', 'me_and_group_named_like_me']],
+			'is-equal, group named like me as default' => ['is-equal', $groupNamedLikeMeAsDefault, ['only_me']],
 		];
 	}
 
 	/**
 	 * @dataProvider usergroupMeFilterDataProvider
 	 */
-	public function testUsergroupFilterWithMePlaceholder(string $operator, array $expectedRows): void {
+	public function testUsergroupFilterWithMePlaceholder(string $operator, string $usergroupDefault, array $expectedRows): void {
 		$tableId = $this->createTestTable()['id'];
-		$columnId = $this->createTestColumn($tableId, ['type' => Column::TYPE_USERGROUP])['id'];
+		$columnId = $this->createTestColumn($tableId, ['type' => Column::TYPE_USERGROUP, 'usergroup_default' => $usergroupDefault])['id'];
 		$cellsByRow = [
 			'only_me' => [['test_user', UsergroupType::USER]],
 			'me_and_other' => [['test_user', UsergroupType::USER], ['user_bob', UsergroupType::USER]],

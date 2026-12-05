@@ -661,7 +661,8 @@ class Row2Mapper {
 
 	/**
 	 * Matches a usergroup cell that holds the given user and nothing else, as the
-	 * client-side "is equal" filter does.
+	 * client-side "is equal" filter does. A row without a stored cell matches when
+	 * the column default is that user alone.
 	 */
 	private function getUsergroupIsOnlyUserExpression(IQueryBuilder $qb, Column $column, string $userId): ICompositeExpression {
 		$otherEntriesQuery = $this->db->getQueryBuilder()
@@ -673,11 +674,20 @@ class Row2Mapper {
 				$qb->expr()->neq('value_type', $qb->createNamedParameter(UsergroupType::USER, IQueryBuilder::PARAM_INT)),
 			));
 
-		return $qb->expr()->andX(
+		$isOnlyUserExpression = $qb->expr()->andX(
 			$qb->expr()->eq('value', $qb->createNamedParameter($userId)),
 			$qb->expr()->eq('value_type', $qb->createNamedParameter(UsergroupType::USER, IQueryBuilder::PARAM_INT)),
 			$qb->expr()->notIn('sl.id', $qb->createFunction($otherEntriesQuery->getSQL())),
 		);
+
+		$default = $column->getUsergroupDefaultArray();
+		$isDefaultOnlyUser = count($default) === 1
+			&& ($default[0]['id'] ?? null) === $userId
+			&& ($default[0]['type'] ?? null) === UsergroupType::USER;
+		if (!$isDefaultOnlyUser) {
+			return $isOnlyUserExpression;
+		}
+		return $qb->expr()->orX($isOnlyUserExpression, $qb->expr()->isNull('value'));
 	}
 
 	/**
