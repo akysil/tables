@@ -9,8 +9,10 @@ declare(strict_types=1);
 
 namespace OCA\Tables\Tests\Unit\Db;
 
+use OCA\Tables\Constants\UsergroupType;
 use OCA\Tables\Db\Column;
 use OCA\Tables\Db\View;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -522,6 +524,59 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 		$view->setFilterArray([[['columnId' => 999999, 'operator' => 'is-equal', 'value' => '@me']]]);
 
 		$this->assertSame([], $this->mapper->filterUsersSeeingRow(self::$testRowIds[0], $view, ['u1', 'u2']));
+	}
+
+	public static function usergroupMeFilterDataProvider(): array {
+		return [
+			'is-equal' => ['is-equal', ['only_me']],
+			'is-not-equal' => ['is-not-equal', ['me_and_other', 'other', 'similar_name', 'group_named_like_me', 'empty']],
+		];
+	}
+
+	/**
+	 * @dataProvider usergroupMeFilterDataProvider
+	 */
+	public function testUsergroupFilterWithMePlaceholder(string $operator, array $expectedRows): void {
+		$tableId = $this->createTestTable()['id'];
+		$columnId = $this->createTestColumn($tableId, ['type' => Column::TYPE_USERGROUP])['id'];
+		$cellsByRow = [
+			'only_me' => [['test_user', UsergroupType::USER]],
+			'me_and_other' => [['test_user', UsergroupType::USER], ['user_bob', UsergroupType::USER]],
+			'other' => [['user_bob', UsergroupType::USER]],
+			'similar_name' => [['test_user2', UsergroupType::USER]],
+			'group_named_like_me' => [['test_user', UsergroupType::GROUP]],
+			'empty' => [],
+		];
+		$rowIdents = [];
+		foreach ($cellsByRow as $rowIdent => $cells) {
+			$rowId = $this->createTestRow($tableId)['id'];
+			$rowIdents[$rowId] = $rowIdent;
+			foreach ($cells as [$value, $valueType]) {
+				$qb = $this->connection->getQueryBuilder();
+				$qb->insert('tables_row_cells_usergroup')
+					->setValue('row_id', $qb->createNamedParameter($rowId, IQueryBuilder::PARAM_INT))
+					->setValue('column_id', $qb->createNamedParameter($columnId, IQueryBuilder::PARAM_INT))
+					->setValue('value', $qb->createNamedParameter($value))
+					->setValue('value_type', $qb->createNamedParameter($valueType, IQueryBuilder::PARAM_INT))
+					->setValue('last_edit_at', $qb->createNamedParameter(date('Y-m-d H:i:s')))
+					->setValue('last_edit_by', $qb->createNamedParameter('user1'))
+					->executeStatement();
+			}
+		}
+		$this->setupRealColumnMapper($tableId);
+		$filter = [[['columnId' => $columnId, 'operator' => $operator, 'value' => '@me']]];
+
+		$rows = $this->mapper->findAll([$columnId], $tableId, null, null, $filter, null, 'test_user');
+		$this->assertEqualsCanonicalizing($expectedRows, array_map(fn ($row) => $rowIdents[$row->getId()], $rows));
+
+		$view = new View();
+		$view->setTableId($tableId);
+		$view->setFilterArray($filter);
+		$rowsInView = array_filter(
+			array_keys($rowIdents),
+			fn (int $rowId) => $this->mapper->isRowInViewPresent($rowId, $view, 'test_user'),
+		);
+		$this->assertEqualsCanonicalizing($expectedRows, array_map(fn (int $rowId) => $rowIdents[$rowId], $rowsInView));
 	}
 
 	public function testCountRowsForTables(): void {
