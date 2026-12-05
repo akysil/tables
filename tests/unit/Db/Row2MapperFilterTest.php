@@ -529,7 +529,7 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 	public static function usergroupMeFilterDataProvider(): array {
 		return [
 			'is-equal' => ['is-equal', ['only_me']],
-			'is-not-equal' => ['is-not-equal', ['me_and_other', 'other', 'similar_name', 'group_named_like_me', 'empty']],
+			'is-not-equal' => ['is-not-equal', ['me_and_other', 'other', 'similar_name', 'group_named_like_me', 'me_and_group_named_like_me', 'empty']],
 		];
 	}
 
@@ -545,21 +545,25 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 			'other' => [['user_bob', UsergroupType::USER]],
 			'similar_name' => [['test_user2', UsergroupType::USER]],
 			'group_named_like_me' => [['test_user', UsergroupType::GROUP]],
+			'me_and_group_named_like_me' => [['test_user', UsergroupType::USER], ['test_user', UsergroupType::GROUP]],
 			'empty' => [],
 		];
+		$insertCell = $this->connection->getQueryBuilder();
+		$insertCell->insert('tables_row_cells_usergroup')
+			->setValue('row_id', $insertCell->createParameter('rowId'))
+			->setValue('column_id', $insertCell->createNamedParameter($columnId, IQueryBuilder::PARAM_INT))
+			->setValue('value', $insertCell->createParameter('value'))
+			->setValue('value_type', $insertCell->createParameter('valueType'))
+			->setValue('last_edit_at', $insertCell->createNamedParameter(date('Y-m-d H:i:s')))
+			->setValue('last_edit_by', $insertCell->createNamedParameter('user1'));
 		$rowIdents = [];
 		foreach ($cellsByRow as $rowIdent => $cells) {
 			$rowId = $this->createTestRow($tableId)['id'];
 			$rowIdents[$rowId] = $rowIdent;
 			foreach ($cells as [$value, $valueType]) {
-				$qb = $this->connection->getQueryBuilder();
-				$qb->insert('tables_row_cells_usergroup')
-					->setValue('row_id', $qb->createNamedParameter($rowId, IQueryBuilder::PARAM_INT))
-					->setValue('column_id', $qb->createNamedParameter($columnId, IQueryBuilder::PARAM_INT))
-					->setValue('value', $qb->createNamedParameter($value))
-					->setValue('value_type', $qb->createNamedParameter($valueType, IQueryBuilder::PARAM_INT))
-					->setValue('last_edit_at', $qb->createNamedParameter(date('Y-m-d H:i:s')))
-					->setValue('last_edit_by', $qb->createNamedParameter('user1'))
+				$insertCell->setParameter('rowId', $rowId, IQueryBuilder::PARAM_INT)
+					->setParameter('value', $value)
+					->setParameter('valueType', $valueType, IQueryBuilder::PARAM_INT)
 					->executeStatement();
 			}
 		}
