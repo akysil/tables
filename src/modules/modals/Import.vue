@@ -303,7 +303,7 @@ export default {
 					this.importFailed = true
 				}
 			} catch (e) {
-				this.errorMessage = t('tables', 'Could not import data due to unknown errors.')
+				this.errorMessage = e.response?.data?.message || t('tables', 'Could not import data due to unknown errors.')
 				console.error(e)
 				this.importFailed = true
 				return false
@@ -330,7 +330,7 @@ export default {
 					this.importFailed = true
 				}
 			} catch (e) {
-				this.errorMessage = t('tables', 'Could not import data due to unknown errors.')
+				this.errorMessage = e.response?.data?.message || t('tables', 'Could not import data due to unknown errors.')
 				console.error(e)
 				this.importFailed = true
 				return false
